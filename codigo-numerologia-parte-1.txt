@@ -1,0 +1,384 @@
+// ============================================================
+//  Manual Completo de Numerología Pitagórica — Landing de vendas
+//  Cole em src/pages/Index.tsx no Lovable.
+//  Requer apenas React + Tailwind. Sem bibliotecas externas.
+// ============================================================
+
+import { useEffect, useState } from "react";
+
+// ------------------------------------------------------------
+// CHECKOUT — troque pelos links da Cakto / Hotmart
+// ------------------------------------------------------------
+const CHECKOUT_BASICO = "https://pay.cakto.com.br/TROCAR-BASICO";
+const CHECKOUT_COMPLETO = "https://pay.cakto.com.br/TROCAR-COMPLETO";
+
+// Preserva utm_source, utm_medium, utm_campaign, utm_content e fbclid
+// ao mandar a pessoa para o checkout.
+function withParams(url: string) {
+  if (typeof window === "undefined") return url;
+  const q = window.location.search.replace(/^\?/, "");
+  if (!q) return url;
+  return url + (url.includes("?") ? "&" : "?") + q;
+}
+
+// ============================================================
+//  PRIMITIVOS
+// ============================================================
+
+const Wrap = ({ children, narrow = false }: { children: React.ReactNode; narrow?: boolean }) => (
+  <div className={`w-full mx-auto px-5 ${narrow ? "max-w-[760px]" : "max-w-[1080px]"}`}>{children}</div>
+);
+
+const Btn = ({
+  children,
+  href = "#planes",
+  className = "",
+}: {
+  children: React.ReactNode;
+  href?: string;
+  className?: string;
+}) => (
+  <a
+    href={href}
+    className={`block w-full max-w-[440px] mx-auto text-center rounded-xl px-6 py-[17px] min-h-[56px]
+      bg-gradient-to-b from-[#EAC679] to-[#D4A24A] text-[#2A1C00]
+      text-[17px] font-extrabold tracking-[0.02em] no-underline
+      shadow-[0_6px_18px_rgba(212,162,74,0.38)]
+      transition-transform duration-150 hover:-translate-y-0.5
+      hover:shadow-[0_10px_26px_rgba(212,162,74,0.5)] ${className}`}
+  >
+    {children}
+  </a>
+);
+
+const BtnSub = ({ children, dark = false }: { children: React.ReactNode; dark?: boolean }) => (
+  <p className={`text-center text-[13.5px] mt-2.5 ${dark ? "text-[#A8A8C8]" : "text-[#4A4A5A]"}`}>{children}</p>
+);
+
+const Seals = ({ items, dark = false }: { items: string[]; dark?: boolean }) => (
+  <div
+    className={`flex flex-wrap justify-center gap-y-2.5 gap-x-[22px] mt-5 text-[13.5px] font-semibold ${
+      dark ? "text-[#B9B9D6]" : "text-[#4A4A5A]"
+    }`}
+  >
+    {items.map((t) => (
+      <span key={t}>
+        <span className="text-[#D4A24A] font-extrabold mr-1.5">✓</span>
+        {t}
+      </span>
+    ))}
+  </div>
+);
+
+const Eyebrow = ({ children }: { children: React.ReactNode }) => (
+  <p className="text-[12px] font-bold tracking-[0.14em] uppercase text-[#D4A24A] mb-3.5">{children}</p>
+);
+
+const H2 = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => (
+  <h2 className={`text-[28px] md:text-4xl font-extrabold leading-[1.18] tracking-[-0.02em] mb-3.5 ${className}`}>
+    {children}
+  </h2>
+);
+
+const Card = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => (
+  <div
+    className={`bg-white border border-[rgba(20,20,58,0.08)] rounded-[14px] p-[22px]
+      shadow-[0_6px_24px_rgba(20,20,58,0.10)] ${className}`}
+  >
+    {children}
+  </div>
+);
+
+const Step = ({ n, title, text }: { n: number; title: string; text: string }) => (
+  <div className="flex gap-4 items-start bg-white rounded-[14px] p-5 border border-[rgba(20,20,58,0.08)] shadow-[0_6px_24px_rgba(20,20,58,0.10)]">
+    <div className="shrink-0 w-[42px] h-[42px] rounded-full bg-[#14143A] text-[#EAC679] flex items-center justify-center font-extrabold text-[17px]">
+      {n}
+    </div>
+    <div>
+      <h3 className="text-[17px] font-bold mb-1.5">{title}</h3>
+      <p className="text-[15.5px] text-[#4A4A5A]">{text}</p>
+    </div>
+  </div>
+);
+
+const Placeholder = ({ children, h = 280 }: { children: React.ReactNode; h?: number }) => (
+  <div
+    className="flex items-center justify-center text-center text-[12.5px] text-[#AAAACF] p-[18px]"
+    style={{ height: h }}
+  >
+    {children}
+  </div>
+);
+
+// ============================================================
+//  DADOS
+// ============================================================
+
+const DORES = [
+  ["🔗", "El enlace está caído", "Buscas el manual del curso que estás viendo, haces clic en el enlace… y el enlace ya no existe."],
+  ["✏️", "Te trabas en el primer cálculo", "No sabes si va la fecha del documento o la verdadera. Y ahí te quedas, antes de empezar."],
+  ["⚖️", "Tus números se contradicen", "Tu camino de vida dice una cosa y tu número del alma dice otra. ¿Cuál de las dos eres?"],
+  ["🔁", "Repites el mismo video tres veces", "Pierdes el hilo, vuelves atrás, lo pones de nuevo. Y al otro día tienes que volver a buscar el minuto."],
+  ["🔢", "Ves el mismo número hace meses", "En la patente, en la hora, en la dirección. Y no tienes dónde buscar qué significa."],
+  ["👩‍👧", "Te piden una lectura y no te acuerdas", "Tu hija te pide que le leas la carta y no te acuerdas del orden de los cálculos."],
+];
+
+const SLIDES = [
+  ["Fundamentos · p.6 · Tabla letra→número", "Tabla maestra letra→número a página completa, letra grande"],
+  ["Fundamentos · p.11 · Cómo se calcula, paso a paso", "Paso a paso del cálculo con un ejemplo resuelto a mano"],
+  ["Fundamentos · p.14 · Qué fecha usar", "Casos dudosos: fecha del documento vs fecha real"],
+  ["Interpretación · p.28 · Camino de vida 7", "Camino de vida 7, página completa de interpretación"],
+  ["Interpretación · p.52 · Números maestros", "Números maestros 11, 22 y 33, por qué no se reducen"],
+  ["3ª Vuelta · p.78 · La hoja única, completada", "La hoja única con los 6 números completados a mano"],
+  ["3ª Vuelta · p.81 · Cuando dos números se oponen", "Cuando dos números se oponen: orden de peso"],
+  ["Ciclos · p.96 · Tu año personal", "Año personal, tabla de los 9 ciclos"],
+  ["Fichas · p.112 · Ficha en blanco", "Ficha en blanco para rellenar, lista para imprimir"],
+];
+
+const BONOS = [
+  ["Bono 1", "Qué Significa Ver el Mismo Número", "24 números repetidos, uno por página. Del 11:11 al 33, con la lectura de cada uno.", "US$5"],
+  ["Bono 2", "Tabla Maestra Letra→Número", "Una sola hoja, letra bien grande, para imprimir y tener pegada mientras calculas.", "US$3"],
+  ["Bono premium", "Tu Año Personal 2027", "Qué ciclo te toca este año, cómo calcularlo y qué hacer con él mes a mes.", "US$5"],
+  ["Bono premium", "Leer una Carta Ajena sin Trabarte", "El guion de 7 pasos para leerle a otra persona, de principio a fin, sin perderte.", "US$4"],
+  ["Bono 5", "50 Fichas en Blanco", "Para tu carta, la de tu familia y la de quien te la pida. Imprimes las que quieras.", "US$4"],
+  ["Bono 6", "Los 20 Errores de Cálculo Más Comunes", "Dónde se equivoca casi todo el mundo al reducir, y cómo corregirlo en el momento.", "US$3"],
+];
+
+const STACK: [string, string][] = [
+  ["Manual Completo · 120 páginas imprimibles", "US$19"],
+  ["Bono · Qué Significa Ver el Mismo Número", "US$5"],
+  ["Bono · Tabla Maestra Letra→Número", "US$3"],
+  ["Bono · Tu Año Personal 2027", "US$5"],
+  ["Bono · Leer una Carta Ajena sin Trabarte", "US$4"],
+  ["Bono · 50 Fichas en Blanco", "US$4"],
+  ["Bono · Los 20 Errores de Cálculo Más Comunes", "US$3"],
+];
+
+const FAQ: [string, string][] = [
+  ["¿Cómo recibo el material?", "Por correo electrónico, en minutos, con el enlace de descarga. Si no lo ves, revisa spam o promociones. El acceso no vence."],
+  ["¿Es suscripción o pago mensual?", "Ninguna de las dos. Es un pago único. No hay renovación automática ni cobro mensual de ningún tipo."],
+  ["¿Y si no me gusta?", "Tienes 15 días para pedir la devolución del 100%. Un correo alcanza. Sin preguntas, sin trámites."],
+  ["¿Tengo que imprimir todo?", "No. Funciona igual en el celular o en la computadora. Si quieres imprimir solo una parte, la tabla maestra y las fichas en blanco son las que más conviene tener en papel."],
+  ["¿Para quién sirve? ¿Necesito saber algo antes?", "Empieza desde cero, con la tabla y el primer cálculo. No hace falta ningún curso previo. Si ya estudiaste, puedes ir directo a la tercera vuelta."],
+  ["¿Cuáles son las formas de pago?", "Tarjeta de crédito y débito, y los medios locales de tu país. En México también OXXO y SPEI; en Colombia, PSE y Nequi. El precio se convierte a tu moneda al pagar."],
+  ["Hay cursos gratis en YouTube, ¿por qué pagar por esto?", "Los cursos gratuitos están bien y varios son excelentes. Lo que no tienen es el material escrito: la tabla a página completa, el cálculo con los casos dudosos resueltos, una página por número y las fichas para rellenar. Esto es lo que se abre al lado del video, no lo que lo reemplaza."],
+  ["Soy mala para las matemáticas. ¿Igual puedo?", "Sí. Todo el cálculo es sumar dígitos y reducirlos. El manual lo muestra paso a paso, con un ejemplo resuelto en cada caso, y trae la lista de los 20 errores más comunes para que los detectes tú misma."],
+  ["¿Qué sistema de numerología usa?", "Numerología pitagórica, que es el sistema más difundido en español. No mezcla sistemas: no vas a encontrar cálculos caldeos ni védicos cruzados con los pitagóricos."],
+  ["¿La letra es grande? Me cuesta leer en pantalla.", "Sí. Está diagramado con letra grande y mucho espacio en blanco, pensado para leerse impreso en A4. Las tablas ocupan una página entera justamente para eso."],
+];
+
+// ============================================================
+//  PÁGINA
+// ============================================================
+
+export default function Index() {
+  const [hoy, setHoy] = useState("");
+  const [sticky, setSticky] = useState(false);
+  const [exit, setExit] = useState(false);
+  const [exitShown, setExitShown] = useState(false);
+
+  // data de hoje na barra de urgência
+  useEffect(() => {
+    const d = new Date();
+    setHoy(`${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`);
+  }, []);
+
+  // CTA fixo aparece depois do primeiro scroll
+  useEffect(() => {
+    const onScroll = () => setSticky(window.scrollY > 620);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // popup de saída, uma vez por sessão
+  useEffect(() => {
+    const onOut = (e: MouseEvent) => {
+      if (exitShown) return;
+      if (!e.relatedTarget && e.clientY < 10) {
+        setExitShown(true);
+        setExit(true);
+      }
+    };
+    document.addEventListener("mouseout", onOut);
+    return () => document.removeEventListener("mouseout", onOut);
+  }, [exitShown]);
+
+  return (
+    <div className="font-sans text-[#1A1A24] text-[17px] md:text-[18px] leading-[1.65] antialiased pb-[84px] md:pb-0">
+      {/* ---------- 1. BARRA DE URGÊNCIA ---------- */}
+      <div className="sticky top-0 z-[60] bg-[#8C2F39] text-white text-center text-[12.5px] font-bold tracking-[0.06em] uppercase px-4 py-2.5">
+        Precio de lanzamiento · solo hoy {hoy}
+      </div>
+
+      {/* ---------- 2. HERO ---------- */}
+      <header
+        className="text-center text-white pt-9 pb-[52px]"
+        style={{
+          background:
+            "radial-gradient(circle at 18% 12%, rgba(212,162,74,.18), transparent 46%), radial-gradient(circle at 85% 70%, rgba(212,162,74,.10), transparent 42%), #14143A",
+        }}
+      >
+        <Wrap>
+          <span className="inline-block border border-[rgba(212,162,74,0.55)] text-[#EAC679] text-[11.5px] font-bold tracking-[0.14em] uppercase px-3.5 py-[7px] rounded-full mb-5">
+            Manual en PDF · Numerología pitagórica
+          </span>
+
+          <h1 className="text-[34px] md:text-[50px] font-extrabold leading-[1.18] tracking-[-0.02em] mb-4">
+            +120 Páginas <span className="text-[#D4A24B]">Imprimibles</span> para Calcular e Interpretar tu Carta
+            Numerológica
+          </h1>
+
+          <p className="text-[18px] text-[#CFCFE6] max-w-[620px] mx-auto mb-[26px]">
+            El manual de consulta que acompaña tu estudio de numerología pitagórica: calculas tus 6 números en una
+            sola hoja y aprendes a leerlos juntos, con 15 minutos por día. Sin videos. Sin depender de internet.
+          </p>
+
+          {/* IMAGEM: mockup 3D do manual impresso e espiralado, capa ao centro e 5 páginas
+              internas abertas em leque ao redor, sombra marcada, fundo escuro */}
+          <div className="mx-auto mb-[26px] max-w-[470px] rounded-xl overflow-hidden bg-white/5 border border-dashed border-[rgba(212,162,74,0.45)] px-[18px] py-[30px] text-[13px] text-[#BDBDDC]">
+            [IMAGEN: mockup 3D — tapa del manual + 5 páginas internas en abanico, con sombra]
+          </div>
+
+          <p className="text-[15px] text-[#EAC679] font-bold mb-[18px]">Desde US$9 · pago único · sin mensualidad</p>
+          <Btn>QUIERO MI MANUAL AHORA</Btn>
+          <BtnSub dark>Pagarás en tu moneda local</BtnSub>
+
+          <Seals dark items={["Acceso inmediato", "Pago único", "Garantía de 15 días"]} />
+        </Wrap>
+      </header>
+
+      {/* ---------- 3. FAIXA DE NÚMEROS ---------- */}
+      <section className="bg-[#FAF6EF] py-[34px]">
+        <Wrap>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-[18px] text-center">
+            {[
+              ["120", "páginas imprimibles"],
+              ["6", "números de tu carta"],
+              ["24", "números repetidos explicados"],
+              ["50", "fichas en blanco"],
+            ].map(([n, l]) => (
+              <div key={l}>
+                <div className="text-[30px] font-extrabold text-[#14143A] leading-[1.1]">{n}</div>
+                <div className="text-[13px] text-[#4A4A5A] mt-1">{l}</div>
+              </div>
+            ))}
+          </div>
+        </Wrap>
+      </section>
+
+      {/* ---------- 4. DOLORES ---------- */}
+      <section className="py-14 md:py-[76px]">
+        <Wrap>
+          <div className="text-center mb-8">
+            <Eyebrow>Si estás estudiando sola, esto te va a sonar</Eyebrow>
+            <H2>El contenido está. El material no.</H2>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            {DORES.map(([ico, title, text]) => (
+              <Card key={title}>
+                <div className="text-2xl mb-2.5">{ico}</div>
+                <h3 className="text-[17px] font-bold mb-[7px]">{title}</h3>
+                <p className="text-[15.5px] text-[#4A4A5A]">{text}</p>
+              </Card>
+            ))}
+          </div>
+        </Wrap>
+      </section>
+
+      {/* ---------- 5. LA VUELTA ---------- */}
+      <section className="bg-[#FAF6EF] py-[46px]">
+        <Wrap narrow>
+          <div className="bg-[#1D1D4E] text-white border-l-[5px] border-[#D4A24A] rounded-[14px] px-[26px] py-[30px] text-center">
+            <p className="text-[23px] font-extrabold leading-[1.35] tracking-[-0.02em]">
+              No es que aprendas lento.
+              <br />
+              Es que estabas estudiando sin manual.
+            </p>
+            <p className="text-[16px] font-normal text-[#C2C2E0] mt-3">
+              Nadie aprende a leer una carta mirando un video una sola vez. Se aprende con el material al lado,
+              abierto, subrayado y lleno de anotaciones tuyas.
+            </p>
+          </div>
+        </Wrap>
+      </section>
+
+      {/* ---------- 6. MECANISMO ---------- */}
+      <section className="py-14 md:py-[76px]">
+        <Wrap>
+          <div className="text-center mb-[30px]">
+            <Eyebrow>El método del manual</Eyebrow>
+            <H2>
+              Las <span className="text-[#D4A24B]">3 Vueltas</span>
+            </H2>
+            <p className="text-[18px] text-[#4A4A5A] max-w-[760px] mx-auto">
+              Un número suelto no dice nada. Tus números parecen contradecirse porque los estás leyendo de a uno. En
+              la tercera vuelta van todos a una sola hoja — y ahí la contradicción desaparece.
+            </p>
+          </div>
+
+          <div className="grid gap-4 max-w-[760px] mx-auto">
+            <Step
+              n={1}
+              title="Calculas"
+              text="Los 6 números, siempre en el mismo orden, con la tabla letra→número al lado. Incluye los casos dudosos resueltos: qué hacer si la fecha del documento no es la verdadera."
+            />
+            <Step
+              n={2}
+              title="Interpretas"
+              text="Una página por número y por posición. Camino de vida, destino, alma, personalidad, día de nacimiento y año personal — cada uno con su lectura propia."
+            />
+            <Step
+              n={3}
+              title="Los lees juntos"
+              text="Los 6 van a una sola ficha. El manual te enseña en qué orden pesan y qué hacer cuando dos se oponen. Esta es la vuelta que casi ningún curso te da."
+            />
+          </div>
+
+          <div className="mt-[34px]">
+            <Btn>QUIERO MI MANUAL AHORA</Btn>
+            <BtnSub>Pago único · sin mensualidad · acceso inmediato</BtnSub>
+          </div>
+        </Wrap>
+      </section>
+
+      {/* ---------- 7. VEA POR DENTRO (fundo escuro de propósito) ---------- */}
+      <section className="bg-[#14143A] text-[#E8E8F4] py-14 md:py-[76px]">
+        <Wrap>
+          <div className="text-center mb-[26px]">
+            <Eyebrow>Mira antes de elegir</Eyebrow>
+            <H2 className="text-white">Así son las páginas por dentro</H2>
+            <p className="text-[18px] text-[#B9B9D6]">
+              Desliza hacia el costado. Todas están hechas para imprimir en hoja A4, con letra grande.
+            </p>
+          </div>
+
+          <div className="flex gap-3.5 overflow-x-auto snap-x snap-mandatory pt-1.5 pb-[18px] -mx-5 px-5 md:mx-0 md:px-0">
+            {SLIDES.map(([cap, img]) => (
+              <div
+                key={cap}
+                className="shrink-0 w-[240px] md:w-[268px] snap-center rounded-xl overflow-hidden bg-white/[0.055] border border-dashed border-[rgba(212,162,74,0.4)]"
+              >
+                <Placeholder>[IMAGEN: {img}]</Placeholder>
+                <div className="text-[12.5px] text-[#D6D6EE] px-3.5 py-[11px] border-t border-white/10 bg-black/[0.18]">
+                  {cap}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-7">
+            <Btn>QUIERO MI MANUAL AHORA</Btn>
+            <BtnSub dark>Pagarás en tu moneda local</BtnSub>
+          </div>
+        </Wrap>
+      </section>
+
+      {/* ---------- 8. QUÉ RECIBES ---------- */}
+      <section className="py-14 md:py-[76px]">
+        <Wrap>
+          <div className="text-center mb-[30px]">
+            <Eyebrow>Lo que llega a tu correo</Eyebrow>
+            <H2>Qué recibes</H2>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            [
